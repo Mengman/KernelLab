@@ -1,5 +1,8 @@
+#include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <iostream>
+#include <string_view>
 #include <vector>
 
 #include "axpby.h"
@@ -173,8 +176,103 @@ bool benchmark_axpby(std::size_t bytes) {
     return ok;
 }
 
-int main() {
+// 小输入独立于大输入配置：32 threads/block，普通索引向上取整，跨步固定 2 blocks。
+bool benchmark_axpby_small(std::size_t n) {
+    constexpr int block_size = 32;
+    constexpr int warmup = 20;
+    constexpr int iterations = 100;
+    constexpr float alpha = 1.5f, beta = -0.5f;
+    const std::size_t bytes = n * sizeof(float);
+    std::vector<float> x(n), y(n), expected(n), actual(n);
+    std::mt19937 rng(kSeed);
+    gpulab::testing::fill_random_interleaved({x, y}, rng);
+    axpby_host(x.data(), y.data(), expected.data(), alpha, beta, n);
+
+    float *d_x = nullptr, *d_y = nullptr, *d_out = nullptr;
+    CUDA_CHECK(cudaMalloc(&d_x, bytes));
+    CUDA_CHECK(cudaMalloc(&d_y, bytes));
+    CUDA_CHECK(cudaMalloc(&d_out, bytes));
+    CUDA_CHECK(cudaMemcpy(d_x, x.data(), bytes, cudaMemcpyHostToDevice));
+    CUDA_CHECK(cudaMemcpy(d_y, y.data(), bytes, cudaMemcpyHostToDevice));
+    cudaEvent_t start, stop;
+    CUDA_CHECK(cudaEventCreate(&start));
+    CUDA_CHECK(cudaEventCreate(&stop));
+
+    bool all_passed = true;
+    for (bool grid_stride : {false, true}) {
+        const char* name = grid_stride ? "grid_stride" : "plain";
+        const int grid = grid_stride ? 2 : static_cast<int>((n + block_size - 1) / block_size);
+        const auto launch = grid_stride ? launch_axpby_kernel : launch_axpby_plain_kernel;
+        // 用不属于输入结果范围的哨兵，防止漏写输出碰巧通过。
+        std::fill(actual.begin(), actual.end(), 12345.0f);
+        CUDA_CHECK(cudaMemcpy(d_out, actual.data(), bytes, cudaMemcpyHostToDevice));
+        for (int i = 0; i < warmup; ++i) {
+            launch(d_x, d_y, d_out, alpha, beta, n, grid, block_size);
+        }
+        CUDA_CHECK(cudaDeviceSynchronize());
+
+        std::vector<double> samples;
+        samples.reserve(iterations);
+        for (int i = 0; i < iterations; ++i) {
+            CUDA_CHECK(cudaEventRecord(start));
+            launch(d_x, d_y, d_out, alpha, beta, n, grid, block_size);
+            CUDA_CHECK(cudaEventRecord(stop));
+            CUDA_CHECK(cudaEventSynchronize(stop));
+            float elapsed_ms = 0.0f;
+            CUDA_CHECK(cudaEventElapsedTime(&elapsed_ms, start, stop));
+            samples.push_back(elapsed_ms);
+        }
+
+        CUDA_CHECK(cudaMemcpy(actual.data(), d_out, bytes, cudaMemcpyDeviceToHost));
+        bool valid = true;
+        for (std::size_t i = 0; i < n; ++i) {
+            const float tolerance = eps + eps * std::abs(expected[i]);
+            if (!std::isfinite(actual[i]) || std::abs(actual[i] - expected[i]) > tolerance) {
+                std::cerr << "FAIL impl=" << name << " n=" << n << " grid=" << grid
+                          << " block=" << block_size << " index=" << i
+                          << " expected=" << expected[i] << " actual=" << actual[i]
+                          << " tolerance=" << tolerance << '\n';
+                valid = false;
+                break;
+            }
+        }
+        all_passed = valid && all_passed;
+        const auto stats = gpulab::bench::summarize(samples);
+        std::cout << "small impl=" << name << " n=" << n << " bytes_per_array=" << bytes
+                  << " grid=" << grid << " block=" << block_size << " seed=" << kSeed
+                  << " alpha=" << alpha << " beta=" << beta << " warmup=" << warmup
+                  << " iterations=" << iterations << " min_ms=" << stats.min
+                  << " median_ms=" << stats.median << " validation=" << (valid ? "PASS" : "FAIL");
+        if (valid && stats.median > 0.0) {
+            std::cout << " GB/s=" << 3.0 * bytes / (stats.median * 1e6)
+                      << " GFLOP/s=" << 3.0 * n / (stats.median * 1e6);
+        }
+        std::cout << '\n';
+    }
+
+    CUDA_CHECK(cudaEventDestroy(start));
+    CUDA_CHECK(cudaEventDestroy(stop));
+    CUDA_CHECK(cudaFree(d_x));
+    CUDA_CHECK(cudaFree(d_y));
+    CUDA_CHECK(cudaFree(d_out));
+    return all_passed;
+}
+
+int main(int argc, char** argv) {
+    const bool small_only = argc == 2 && std::string_view(argv[1]) == "--small-only";
+    if (argc != 1 && !small_only) {
+        std::cerr << "Usage: p02_bench_axpby [--small-only]\n";
+        return 1;
+    }
     bool all_pass = true;
+    std::cout << "Small-input single-launch CUDA Event measurements; "
+                 "fixed overhead and timer resolution may dominate.\n";
+    for (std::size_t n : {31u, 32u, 33u}) {
+        all_pass = benchmark_axpby_small(n) && all_pass;
+    }
+    if (small_only) {
+        return all_pass ? 0 : 1;
+    }
     std::cout << "test 1MiB\n";
     if (!benchmark_axpby(1024 * 1024)) {
         all_pass = false;
