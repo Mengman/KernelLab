@@ -19,7 +19,7 @@ void launch_axpby_plain_kernel(
     int grid_size,
     int block_size);
 
-void launch_axpby_kernel(
+void launch_axpby_grid_stride_kernel(
     const float* x,
     const float* y,
     float* o,

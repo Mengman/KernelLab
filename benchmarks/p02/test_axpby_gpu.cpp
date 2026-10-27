@@ -46,7 +46,7 @@ bool run_zero_size_case() {
     CUDA_CHECK(cudaMemcpyAsync(d_guard, h_guard.data(), bytes, cudaMemcpyHostToDevice, 0));
 
     CUDA_CHECK(cudaStreamSynchronize(0));
-    launch_axpby_kernel(d_x, d_y, d_guard, 1.5f, -0.5f, 0, 1, 32);
+    launch_axpby_grid_stride_kernel(d_x, d_y, d_guard, 1.5f, -0.5f, 0, 1, 32);
     CUDA_CHECK(cudaMemcpyAsync(h_guard.data(), d_guard, bytes, cudaMemcpyDeviceToHost, 0));
     CUDA_CHECK(cudaStreamSynchronize(0));
     for (std::size_t i = 0; i < h_guard.size(); ++i) {
@@ -70,7 +70,7 @@ bool run_empty_pointer_case() {
     CUDA_CHECK(cudaDeviceSynchronize());
     std::cout << "PASS n=0 nullptr impl=plain\n";
 
-    launch_axpby_kernel(nullptr, nullptr, nullptr, 1.5f, -0.5f, 0, 1, 32);
+    launch_axpby_grid_stride_kernel(nullptr, nullptr, nullptr, 1.5f, -0.5f, 0, 1, 32);
     CUDA_CHECK(cudaDeviceSynchronize());
     std::cout << "PASS n=0 nullptr impl=grid_stride\n";
 
@@ -81,7 +81,7 @@ namespace {
 
 constexpr auto kSeed = 20260803u;
 constexpr int kBlockSize = 32;
-using Launch = decltype(&launch_axpby_kernel);
+using Launch = decltype(&launch_axpby_grid_stride_kernel);
 
 // 两种实现使用相同输入；输出前后各加一个哨兵，检查相邻区域未被写坏。
 bool run_nonempty_case(
@@ -210,7 +210,7 @@ bool test_axpby_gpu() {
                     scalar[0],
                     scalar[1],
                     random_input,
-                    launch_axpby_kernel,
+                    launch_axpby_grid_stride_kernel,
                     "grid_stride",
                     2);
                 passed += static_cast<std::size_t>(plain_ok) + static_cast<std::size_t>(stride_ok);

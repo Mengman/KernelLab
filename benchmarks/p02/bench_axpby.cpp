@@ -119,12 +119,12 @@ bool benchmark_axpby(std::size_t bytes) {
     }
 
     // benchmark axpby grid stride kernel
-    std::cout << "Benchmark axpby_kernel benchmark\n";
+    std::cout << "Benchmark axpby_grid_stride_kernel benchmark\n";
     constexpr int kGridSize = 256;
     CUDA_CHECK(cudaMemset(dout, 0, bytes));
 
     for (int i = 0; i < warmup; ++i) {
-        launch_axpby_kernel(dx, dy, dout, alpha, beta, n, kGridSize, kBlockSize);
+        launch_axpby_grid_stride_kernel(dx, dy, dout, alpha, beta, n, kGridSize, kBlockSize);
     }
 
     CUDA_CHECK(cudaStreamSynchronize(0));
@@ -133,7 +133,7 @@ bool benchmark_axpby(std::size_t bytes) {
     for (int i = 0; i < iteration; ++i) {
         CUDA_CHECK(cudaEventRecord(start, 0));
 
-        launch_axpby_kernel(dx, dy, dout, alpha, beta, n, kGridSize, kBlockSize);
+        launch_axpby_grid_stride_kernel(dx, dy, dout, alpha, beta, n, kGridSize, kBlockSize);
 
         CUDA_CHECK(cudaEventRecord(stop, 0));
         CUDA_CHECK(cudaEventSynchronize(stop));
@@ -147,7 +147,7 @@ bool benchmark_axpby(std::size_t bytes) {
     for (std::size_t i = 0; i < n; i++) {
         if (!std::isfinite(kernelResult[i])
             || std::abs(hout[i] - kernelResult[i]) > eps + eps * std::abs(hout[i])) {
-            std::cout << "axpby_kernel result not equal to cpu result" << std::endl;
+            std::cout << "axpby_grid_stride_kernel result not equal to cpu result" << std::endl;
             ok = false;
             break;
         }
@@ -202,7 +202,8 @@ bool benchmark_axpby_small(std::size_t n) {
     for (bool grid_stride : {false, true}) {
         const char* name = grid_stride ? "grid_stride" : "plain";
         const int grid = grid_stride ? 2 : static_cast<int>((n + block_size - 1) / block_size);
-        const auto launch = grid_stride ? launch_axpby_kernel : launch_axpby_plain_kernel;
+        const auto launch =
+            grid_stride ? launch_axpby_grid_stride_kernel : launch_axpby_plain_kernel;
         // 用不属于输入结果范围的哨兵，防止漏写输出碰巧通过。
         std::fill(actual.begin(), actual.end(), 12345.0f);
         CUDA_CHECK(cudaMemcpy(d_out, actual.data(), bytes, cudaMemcpyHostToDevice));

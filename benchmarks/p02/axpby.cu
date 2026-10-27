@@ -32,7 +32,7 @@ void launch_axpby_plain_kernel(
     CUDA_CHECK(cudaGetLastError());
 }
 
-__global__ void axpby_kernel(
+__global__ void axpby_grid_stride_kernel(
     const float* x,
     const float* y,
     float* o,
@@ -48,7 +48,7 @@ __global__ void axpby_kernel(
     }
 }
 
-void launch_axpby_kernel(
+void launch_axpby_grid_stride_kernel(
     const float* x,
     const float* y,
     float* o,
@@ -61,6 +61,6 @@ void launch_axpby_kernel(
     if (n == 0)
         return;
 
-    axpby_kernel<<<grid_size, block_size>>>(x, y, o, alpha, beta, n);
+    axpby_grid_stride_kernel<<<grid_size, block_size>>>(x, y, o, alpha, beta, n);
     CUDA_CHECK(cudaGetLastError());
 }
