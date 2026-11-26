@@ -29,4 +29,7 @@ rsync -avz --delete-delay --protect-args -e ssh \
   --exclude='install_manifest.txt' \
   --exclude='compile_commands.json' \
   --exclude='Testing/' \
+  --exclude='third_party/' \
+  --exclude='*.ncu-rep' \
+  --exclude='*.nsys-rep' \
   -- "$project_dir/" "$destination"

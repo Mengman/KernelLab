@@ -11,36 +11,50 @@
       "cacheVariables": {"BUILD_TESTING": "ON", "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"}
     },
     {
-      "name": "cpu-debug", "inherits": "linux-base",
+      "name": "cpu-debug",
+      "inherits": "linux-base",
       "displayName": "Linux CPU-only Debug",
       "cacheVariables": {"CMAKE_BUILD_TYPE": "Debug", "KERNELLAB_ENABLE_CUDA": "OFF"}
     },
     {
-      "name": "cpu-release", "inherits": "cpu-debug",
+      "name": "cpu-release",
+      "inherits": "cpu-debug",
       "displayName": "Linux CPU-only Release",
       "cacheVariables": {"CMAKE_BUILD_TYPE": "Release"}
     },
     {
-      "name": "cuda-release", "inherits": "linux-base",
-      "displayName": "Linux CUDA Release (local GPU)",
+      "name": "cuda-release",
+      "inherits": "linux-base",
+      "displayName": "Linux CUDA Release (auto-detect local GPU)",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release", "KERNELLAB_ENABLE_CUDA": "ON",
-        "KERNELLAB_ENABLE_GPU_TESTS": "ON", "CMAKE_CUDA_ARCHITECTURES": "native"
+        "CMAKE_BUILD_TYPE": "Release",
+        "KERNELLAB_ENABLE_CUDA": "ON",
+        "KERNELLAB_ENABLE_GPU_TESTS": "ON",
+        "CMAKE_CUDA_ARCHITECTURES": "native"
       }
     },
     {
-      "name": "cuda-debug", "inherits": "cuda-release",
-      "displayName": "Linux CUDA with host debug symbols",
+      "name": "cuda-debug",
+      "inherits": "cuda-release",
+      "displayName": "Linux CUDA RelWithDebInfo (for ncu/nsys/gdb)",
       "cacheVariables": {"CMAKE_BUILD_TYPE": "RelWithDebInfo"}
     },
     {
-      "name": "cuda-sm89", "inherits": "cuda-release",
+      "name": "cuda-sm89",
+      "inherits": "cuda-release",
       "displayName": "RTX 4090D / sm_89",
       "cacheVariables": {"CMAKE_CUDA_ARCHITECTURES": "89"}
     },
     {
-      "name": "cuda-sm121", "inherits": "cuda-release",
-      "displayName": "GB10 / sm_121 (toolkit must support sm_121)",
+      "name": "cuda-sm120",
+      "inherits": "cuda-release",
+      "displayName": "RTX 5090D / sm_120 (Blackwell)",
+      "cacheVariables": {"CMAKE_CUDA_ARCHITECTURES": "120"}
+    },
+    {
+      "name": "cuda-sm121",
+      "inherits": "cuda-release",
+      "displayName": "DGX Spark GB10 / sm_121 (Blackwell)",
       "cacheVariables": {"CMAKE_CUDA_ARCHITECTURES": "121"}
     }
   ],
@@ -50,6 +64,7 @@
     {"name": "cuda-release", "configurePreset": "cuda-release"},
     {"name": "cuda-debug", "configurePreset": "cuda-debug"},
     {"name": "cuda-sm89", "configurePreset": "cuda-sm89"},
+    {"name": "cuda-sm120", "configurePreset": "cuda-sm120"},
     {"name": "cuda-sm121", "configurePreset": "cuda-sm121"}
   ],
   "testPresets": [
@@ -58,6 +73,7 @@
     {"name": "cuda-release", "configurePreset": "cuda-release", "output": {"outputOnFailure": true}, "execution": {"noTestsAction": "error"}},
     {"name": "cuda-debug", "configurePreset": "cuda-debug", "output": {"outputOnFailure": true}, "execution": {"noTestsAction": "error"}},
     {"name": "cuda-sm89", "configurePreset": "cuda-sm89", "output": {"outputOnFailure": true}, "execution": {"noTestsAction": "error"}},
+    {"name": "cuda-sm120", "configurePreset": "cuda-sm120", "output": {"outputOnFailure": true}, "execution": {"noTestsAction": "error"}},
     {"name": "cuda-sm121", "configurePreset": "cuda-sm121", "output": {"outputOnFailure": true}, "execution": {"noTestsAction": "error"}}
   ]
 }
