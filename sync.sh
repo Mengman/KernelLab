@@ -30,6 +30,8 @@ rsync -avz --delete-delay --protect-args -e ssh \
   --exclude='compile_commands.json' \
   --exclude='Testing/' \
   --exclude='third_party/' \
+  --exclude='experiments/' \
+  --exclude='reports/results/' \
   --exclude='*.ncu-rep' \
   --exclude='*.nsys-rep' \
   -- "$project_dir/" "$destination"

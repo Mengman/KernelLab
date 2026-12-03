@@ -14,7 +14,12 @@
 namespace lab02 {
 
 __global__ void axpby_plain_kernel(
-    const float* x, const float* y, float* o, float alpha, float beta, std::size_t n) {
+    const float* x,
+    const float* y,
+    float* o,
+    float alpha,
+    float beta,
+    std::size_t n) {
     const std::size_t i = static_cast<std::size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
     if (i < n) {
         o[i] = alpha * x[i] + beta * y[i];
@@ -22,7 +27,12 @@ __global__ void axpby_plain_kernel(
 }
 
 kernellab::LabStatus launch_axpby_plain(
-    const float* d_x, const float* d_y, float* d_o, float alpha, float beta, std::size_t n) {
+    const float* d_x,
+    const float* d_y,
+    float* d_o,
+    float alpha,
+    float beta,
+    std::size_t n) {
     if (n == 0) {
         return kernellab::LabStatus::Ok;
     }
@@ -34,7 +44,12 @@ kernellab::LabStatus launch_axpby_plain(
 }
 
 __global__ void axpby_grid_stride_kernel(
-    const float* x, const float* y, float* o, float alpha, float beta, std::size_t n) {
+    const float* x,
+    const float* y,
+    float* o,
+    float alpha,
+    float beta,
+    std::size_t n) {
     const std::size_t start = static_cast<std::size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
     const std::size_t stride = static_cast<std::size_t>(gridDim.x) * blockDim.x;
     for (std::size_t i = start; i < n; i += stride) {
@@ -43,7 +58,12 @@ __global__ void axpby_grid_stride_kernel(
 }
 
 kernellab::LabStatus launch_axpby_grid_stride(
-    const float* d_x, const float* d_y, float* d_o, float alpha, float beta, std::size_t n) {
+    const float* d_x,
+    const float* d_y,
+    float* d_o,
+    float alpha,
+    float beta,
+    std::size_t n) {
     if (n == 0) {
         return kernellab::LabStatus::Ok;
     }
@@ -61,15 +81,54 @@ kernellab::LabStatus launch_axpby_grid_stride(
 //   - Carefully handle the tail elements when n is not a multiple of 4!
 //   - See docs/assignments/02_elementwise_vec4.md for details.
 // ============================================================================
+
+__global__ void axpby_vec4_kernel(
+    const float* x,
+    const float* y,
+    float* o,
+    float alpha,
+    float beta,
+    std::size_t n) {
+    const std::size_t vec_n = n / 4;
+    const std::size_t start = static_cast<std::size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
+    const std::size_t stride = static_cast<std::size_t>(gridDim.x) * blockDim.x;
+
+    for (std::size_t v = start; v < vec_n; v += stride) {
+        float4 vx = CONST_FLOAT4(x[v * 4]);
+        float4 vy = CONST_FLOAT4(y[v * 4]);
+        float4 vo;
+        vo.x = alpha * vx.x + beta * vy.x;
+        vo.y = alpha * vx.y + beta * vy.y;
+        vo.z = alpha * vx.z + beta * vy.z;
+        vo.w = alpha * vx.w + beta * vy.w;
+        FLOAT4(o[v * 4]) = vo;
+    }
+
+    for (std::size_t i = vec_n * 4 + start; i < n; i += stride) {
+        o[i] = alpha * x[i] + beta * y[i];
+    }
+}
+
 kernellab::LabStatus launch_axpby_vec4(
-    const float* d_x, const float* d_y, float* d_o, float alpha, float beta, std::size_t n) {
-    (void)d_x;
-    (void)d_y;
-    (void)d_o;
-    (void)alpha;
-    (void)beta;
-    (void)n;
-    return kernellab::LabStatus::NotImplemented;
+    const float* d_x,
+    const float* d_y,
+    float* d_o,
+    float alpha,
+    float beta,
+    std::size_t n) {
+
+    if (n == 0) {
+        return kernellab::LabStatus::Ok;
+    }
+
+    constexpr int kBlockSize = 256;
+
+    const std::size_t needed = (n + kBlockSize * 4 - 1) / (kBlockSize * 4);
+    // const int grid_size = static_cast<int>(std::min<std::size_t>(needed, 4096));
+    const int grid_size = needed;
+    axpby_vec4_kernel<<<grid_size, kBlockSize>>>(d_x, d_y, d_o, alpha, beta, n);
+    CUDA_KERNEL_CHECK();
+    return kernellab::LabStatus::Ok;
 }
 
 } // namespace lab02
